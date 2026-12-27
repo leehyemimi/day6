@@ -511,7 +511,7 @@ function renderDetail(idx) {
       const html = ln.parts.map(p => p.c ? `<span class="lyric-cheer">${esc(p.t)}</span>` : esc(p.t)).join("");
       return `<button class="lyric-line${hasCheer ? " has-cheer" : ""}${isTimed ? " timed" : ""}" type="button" ${isTimed ? `data-seek="${ln.sec}"` : ""}>
         <div class="lyric-text">${html}</div>
-        ${isTimed ? `<span class="lyric-time">⏱ ${esc(ln.time)} ↗</span>` : ""}
+        ${(isTimed && ln.time) ? `<span class="lyric-time">⏱ ${esc(ln.time)} ↗</span>` : ""}
       </button>`;
     }).join("");
   } else {
