@@ -75,15 +75,68 @@
   .icon-btn { flex: 0 0 38px; height: 38px; border: 0; border-radius: 11px; background: var(--fill); color: var(--quiet); font-size: 16px; cursor: pointer; }
   .icon-btn.on { background: rgb(46 216 163 / .2); color: var(--mint); }
 
-  .detail { display: none; flex-direction: column; gap: 12px; }
-  .detail.open { display: flex; }
+  .detail { display: none; }
   .home.hide { display: none; }
-
+  .detail.open {
+    position: fixed; top: 0; left: 0; right: 0;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    z-index: 30;
+    display: flex; flex-direction: column;
+    background: var(--ground);
+    overflow: hidden;
+  }
+  .detail-left {
+    flex: 0 0 auto;
+    background: var(--ground);
+    padding: 8px 14px 8px;
+    border-bottom: 1px solid var(--line);
+    z-index: 5;
+  }
+  .detail-right {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 14px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
   .sticky-player {
-    position: sticky; top: 0; z-index: 20;
-    background: var(--ground); padding: 6px 0 8px;
+    background: var(--ground);
   }
   .detail.concert .sticky-player { display: none; }
+  .detail.concert .detail-left {
+    border-bottom: 0; padding: 0;
+  }
+  .d-head-desktop { display: none; }
+  @media (min-width: 860px) {
+    .detail.open {
+      flex-direction: row;
+      gap: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px 20px 12px;
+    }
+    .detail-left {
+      flex: 0 0 46%;
+      max-width: 500px;
+      border-bottom: 0;
+      padding: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .detail-right {
+      flex: 1 1 auto;
+      padding: 0 4px 24px 0;
+    }
+    .d-head-desktop { display: block; }
+    .detail.concert .detail-left {
+      flex: 0 0 320px;
+    }
+  }
   .ratio {
     position: relative; width: 100%; padding-top: 56.25%;
     border-radius: 16px; overflow: hidden; background: #000;
@@ -191,27 +244,32 @@
   </div>
 
   <div class="detail" id="detailView">
-    <div class="sticky-player" id="playerWrap">
-      <div class="ratio"><div id="ytPlayer"></div><div class="pnote" id="pnote">영상 불러오는 중…</div></div>
+    <div class="detail-left">
+      <div class="sticky-player" id="playerWrap">
+        <div class="ratio"><div id="ytPlayer"></div><div class="pnote" id="pnote">영상 불러오는 중…</div></div>
+      </div>
+      <section class="d-head-desktop" id="dHeadDesktop"></section>
     </div>
 
-    <section class="d-head">
-      <h2 class="d-title" id="dTitle"></h2>
-      <div class="d-era" id="dEra"></div>
-      <a class="yt-link" id="ytLink" href="#" target="_blank" rel="noopener">▶ 유튜브에서 보기</a>
-      <div class="guide-box">
-        <div class="guide-label">GUIDE · 누르면 위 영상 바로 이동</div>
-        <div id="dGuide"></div>
-        <div class="time-pills" id="dPills"></div>
-      </div>
-      <div class="nav-row">
-        <button class="nav-btn" id="prevBtn" type="button">‹ 이전곡</button>
-        <span id="dIndex" style="font-size:13px;color:var(--quiet);font-weight:700;"></span>
-        <button class="nav-btn" id="nextBtn" type="button">다음곡 ›</button>
-      </div>
-    </section>
+    <div class="detail-right" id="detailScroll">
+      <section class="d-head" id="dHeadMain">
+        <h2 class="d-title" id="dTitle"></h2>
+        <div class="d-era" id="dEra"></div>
+        <a class="yt-link" id="ytLink" href="#" target="_blank" rel="noopener">▶ 유튜브에서 보기</a>
+        <div class="guide-box">
+          <div class="guide-label">GUIDE · 누르면 위 영상 바로 이동</div>
+          <div id="dGuide"></div>
+          <div class="time-pills" id="dPills"></div>
+        </div>
+        <div class="nav-row">
+          <button class="nav-btn" id="prevBtn" type="button">‹ 이전곡</button>
+          <span id="dIndex" style="font-size:13px;color:var(--quiet);font-weight:700;"></span>
+          <button class="nav-btn" id="nextBtn" type="button">다음곡 ›</button>
+        </div>
+      </section>
 
-    <div class="cue-list" id="dCues"></div>
+      <div class="cue-list" id="dCues"></div>
+    </div>
   </div>
 </div>
 
@@ -335,6 +393,7 @@ function renderDetail(idx) {
   document.getElementById("homeView").classList.add("hide");
   const dv = document.getElementById("detailView");
   dv.classList.add("open");
+  document.body.style.overflow = "hidden";
   dv.classList.toggle("concert", concertMode);
   document.getElementById("dock").classList.add("open");
 
@@ -380,6 +439,8 @@ function renderDetail(idx) {
       ${c.sec !== null ? `<span class="cue-jump">이동 ↗</span>` : ""}
     </button>
   `).join("");
+  const ds = document.getElementById("detailScroll");
+  if (ds) ds.scrollTop = 0;
   window.scrollTo(0, 0);
 }
 
@@ -409,6 +470,7 @@ document.getElementById("detailView").addEventListener("click", e => {
   if (sk) seekVideo(Number(sk.getAttribute("data-seek")), sk);
 });
 function closeDetail() {
+  document.body.style.overflow = "";
   document.getElementById("detailView").classList.remove("open");
   document.getElementById("dock").classList.remove("open");
   document.getElementById("homeView").classList.remove("hide");
@@ -428,6 +490,21 @@ document.getElementById("concertBtn").addEventListener("click", () => {
   document.getElementById("concertBtn").textContent = concertMode ? "🎤 공연 모드 ON" : "🎤 공연 모드 OFF";
   document.getElementById("concertBtn").classList.toggle("on", concertMode);
 });
+function syncHeadSlot() {
+  const head = document.getElementById("dHeadMain");
+  const desk = document.getElementById("dHeadDesktop");
+  const sc = document.getElementById("detailScroll");
+  if (!head || !desk || !sc) return;
+  if (window.innerWidth >= 860) {
+    if (head.parentElement !== desk) desk.appendChild(head);
+    desk.style.display = "block";
+  } else {
+    if (head.parentElement !== sc) sc.insertBefore(head, sc.firstChild);
+    desk.style.display = "none";
+  }
+}
+window.addEventListener("resize", syncHeadSlot);
+syncHeadSlot();
 renderList();
 (function restoreFromHash() {
   const id = decodeURIComponent((location.hash || "").replace(/^#/, ""));
