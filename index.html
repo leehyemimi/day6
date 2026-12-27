@@ -329,6 +329,7 @@ function renderDetail(idx) {
   activeIdx = idx;
   const s = SONGS[idx];
   if (!s) return;
+  try { history.replaceState(null, "", "#" + encodeURIComponent(s.id)); } catch (err) {}
   document.getElementById("homeView").classList.add("hide");
   const dv = document.getElementById("detailView");
   dv.classList.add("open");
@@ -404,13 +405,15 @@ document.getElementById("detailView").addEventListener("click", e => {
   const sk = e.target.closest("[data-seek]");
   if (sk) seekVideo(Number(sk.getAttribute("data-seek")), sk);
 });
-document.getElementById("backBtn").addEventListener("click", () => {
+function closeDetail() {
   document.getElementById("detailView").classList.remove("open");
   document.getElementById("dock").classList.remove("open");
   document.getElementById("homeView").classList.remove("hide");
   if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (err) {}
   renderList();
-});
+}
+document.getElementById("backBtn").addEventListener("click", closeDetail);
 document.getElementById("prevBtn").addEventListener("click", () => { if (activeIdx > 0) renderDetail(activeIdx - 1); });
 document.getElementById("nextBtn").addEventListener("click", () => { if (activeIdx < SONGS.length - 1) renderDetail(activeIdx + 1); });
 document.getElementById("songSelect").addEventListener("change", e => renderDetail(Number(e.target.value)));
@@ -423,6 +426,18 @@ document.getElementById("concertBtn").addEventListener("click", () => {
   document.getElementById("concertBtn").classList.toggle("on", concertMode);
 });
 renderList();
+(function restoreFromHash() {
+  const id = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  if (!id) return;
+  const i = SONGS.findIndex(x => x.id === id);
+  if (i >= 0) renderDetail(i);
+})();
+window.addEventListener("hashchange", () => {
+  const id = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  if (!id) { if (document.getElementById("detailView").classList.contains("open")) closeDetail(); return; }
+  const i = SONGS.findIndex(x => x.id === id);
+  if (i >= 0 && i !== activeIdx) renderDetail(i);
+});
 </script>
 </body>
 </html>
