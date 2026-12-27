@@ -92,6 +92,18 @@
   .ratio > div, .ratio iframe {
     position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
   }
+  .pnote {
+    position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+    z-index: 5; pointer-events: none; max-width: 92%;
+    background: rgb(0 0 0 / .72); color: #fff; font-size: 12px;
+    padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .yt-link {
+    display: inline-block; margin-top: 6px; font-size: 12.5px; font-weight: 700;
+    color: var(--mint); text-decoration: none; border: 1px solid rgb(46 216 163 / .45);
+    border-radius: 999px; padding: 4px 10px;
+  }
   .d-head {
     background: var(--card); border-radius: 20px; padding: 15px 16px;
     border: 1px solid var(--line);
@@ -178,12 +190,13 @@
 
   <div class="detail" id="detailView">
     <div class="sticky-player" id="playerWrap">
-      <div class="ratio"><div id="ytPlayer"></div></div>
+      <div class="ratio"><div id="ytPlayer"></div><div class="pnote" id="pnote">영상 불러오는 중…</div></div>
     </div>
 
     <section class="d-head">
       <h2 class="d-title" id="dTitle"></h2>
       <div class="d-era" id="dEra"></div>
+      <a class="yt-link" id="ytLink" href="#" target="_blank" rel="noopener">▶ 유튜브에서 보기</a>
       <div class="guide-box">
         <div class="guide-label">GUIDE · 누르면 위 영상 바로 이동</div>
         <div id="dGuide"></div>
@@ -227,15 +240,31 @@ window.onYouTubeIframeAPIReady = function() {
   }
 };
 
-function loadOrCreatePlayer(vid, start) {
+function setPnote(text) {
+  const n = document.getElementById("pnote");
+  if (!n) return;
+  if (text) { n.textContent = text; n.style.display = "block"; }
+  else n.style.display = "none";
+}
+
+function loadOrCreatePlayer(vid, start, keepPos) {
   if (!vid) return;
   if (!ytReady) { pendingVideo = { vid, start: start || 0 }; return; }
-  if (ytPlayer && ytPlayer.loadVideoById) {
-    ytPlayer.loadVideoById({ videoId: vid, startSeconds: start || 0 });
+  setPnote("영상 불러오는 중…");
+  if (ytPlayer && ytPlayer.cueVideoById) {
+    const pos = keepPos ? Math.max(ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0, start || 0) : (start || 0);
+    ytPlayer.cueVideoById({ videoId: vid, startSeconds: pos });
   } else {
     ytPlayer = new YT.Player("ytPlayer", {
       videoId: vid,
-      playerVars: { start: start || 0, playsinline: 1, rel: 0, modestbranding: 1 }
+      playerVars: { start: start || 0, playsinline: 1, rel: 0, modestbranding: 1 },
+      events: {
+        onReady: () => setPnote(""),
+        onStateChange: e => {
+          if (e.data === 5 || e.data === 1 || e.data === 2 || e.data === 0) setPnote("");
+        },
+        onError: () => setPnote("영상이 안 열려요 — '유튜브에서 보기'를 눌러 주세요")
+      }
     });
   }
 }
@@ -295,6 +324,13 @@ function renderDetail(idx) {
   document.getElementById("dEra").textContent = (s.era ? s.era + " · " : "") + (s.official ? "공식 가이드" : "팬 떼창 가이드");
   document.getElementById("dGuide").textContent = s.highlights || "아래 구호를 누르면 영상 해당 초로 이동해요.";
   document.getElementById("dIndex").textContent = `${idx + 1} / ${SONGS.length}`;
+  const yl = document.getElementById("ytLink");
+  if (s.vid) {
+    yl.href = "https://www.youtube.com/watch?v=" + s.vid + (s.start ? "&t=" + s.start + "s" : "");
+    yl.style.display = "inline-block";
+  } else {
+    yl.style.display = "none";
+  }
   document.getElementById("prevBtn").disabled = idx <= 0;
   document.getElementById("nextBtn").disabled = idx >= SONGS.length - 1;
   document.getElementById("songSelect").value = String(idx);
@@ -302,9 +338,10 @@ function renderDetail(idx) {
   const pw = document.getElementById("playerWrap");
   if (s.vid) {
     pw.style.display = concertMode ? "none" : "block";
-    loadOrCreatePlayer(s.vid, s.start || 0);
+    if (!concertMode) loadOrCreatePlayer(s.vid, s.start || 0);
   } else {
     pw.style.display = "none";
+    if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
   }
 
   const pills = (s.cues || []).filter(c => c.sec !== null);
@@ -366,6 +403,7 @@ document.getElementById("concertBtn").addEventListener("click", () => {
   concertMode = !concertMode;
   document.getElementById("detailView").classList.toggle("concert", concertMode);
   document.getElementById("playerWrap").style.display = (concertMode || !SONGS[activeIdx]?.vid) ? "none" : "block";
+  if (!concertMode && SONGS[activeIdx]?.vid) loadOrCreatePlayer(SONGS[activeIdx].vid, SONGS[activeIdx].start || 0, true);
   document.getElementById("concertBtn").textContent = concertMode ? "🎤 공연 모드 ON" : "🎤 공연 모드 OFF";
   document.getElementById("concertBtn").classList.toggle("on", concertMode);
 });
